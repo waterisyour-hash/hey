@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- Meta Tags Khusus iOS Web App (Add to Home Screen) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="hey.">
+    <meta name="theme-color" content="#18181b">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2318181b'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='64' fill='%23f4f4f5'%3Ehey%3Ctspan fill='%2334d399'%3E.%3C/tspan%3E%3C/text%3E%3C/svg%3E">
+
+    <title>hey - Catatan Keuangan Simpel</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX) untuk fitur Export & Import Excel yang nyata -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Optimasi iOS Safe Area & Viewport */
+        body {
+            height: 100dvh;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .ios-header-pad {
+            padding-top: max(1rem, env(safe-area-inset-top));
+        }
+        .ios-bottom-pad {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+        /* Custom Scrollbar untuk tampilan bersih */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .chat-bubble-in {
+            animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-zinc-900 sm:bg-zinc-100 text-zinc-800 font-sans antialiased selection:bg-zinc-300 selection:text-zinc-900 overflow-hidden flex flex-col">
+
+    <!-- ==================== LOCK SCREEN OVERLAY ==================== -->
+    <div id="lockScreen" class="fixed inset-0 z-50 bg-zinc-900/98 backdrop-blur-md flex flex-col items-center justify-center p-4 transition-opacity duration-300">
+        <div class="w-full max-w-xs bg-zinc-800/80 border border-zinc-700/60 rounded-3xl p-8 shadow-2xl text-center">
+            <div class="w-16 h-16 bg-zinc-700/50 border border-zinc-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-inner">
+                <span class="text-2xl font-bold tracking-tighter text-zinc-100">hey<span class="text-emerald-400">.</span></span>
+            </div>
+            <h2 id="lockTitle" class="text-lg font-semibold text-zinc-100 mb-1">Masukkan PIN</h2>
+            <p id="lockSubtitle" class="text-xs text-zinc-400 mb-6">Default PIN: 1234</p>
+
+            <!-- PIN Dots -->
+            <div id="pinDots" class="flex justify-center gap-3 mb-8">
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-zinc-500 transition-all duration-200"></div>
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-zinc-500 transition-all duration-200"></div>
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-zinc-500 transition-all duration-200"></div>
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-zinc-500 transition-all duration-200"></div>
+            </div>
+
+            <!-- Numpad -->
+            <div class="grid grid-cols-3 gap-3 max-w-[240px] mx-auto">
+                <button onclick="pressPin('1')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">1</button>
+                <button onclick="pressPin('2')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">2</button>
+                <button onclick="pressPin('3')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">3</button>
+                <button onclick="pressPin('4')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">4</button>
+                <button onclick="pressPin('5')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">5</button>
+                <button onclick="pressPin('6')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">6</button>
+                <button onclick="pressPin('7')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">7</button>
+                <button onclick="pressPin('8')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">8</button>
+                <button onclick="pressPin('9')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">9</button>
+                <button onclick="clearPin()" class="h-14 rounded-2xl text-zinc-400 hover:text-zinc-200 active:scale-95 text-xs font-medium transition flex items-center justify-center">HAPUS</button>
+                <button onclick="pressPin('0')" class="h-14 rounded-2xl bg-zinc-700/40 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xl font-medium transition flex items-center justify-center">0</button>
+                <button onclick="backspacePin()" class="h-14 rounded-2xl text-zinc-400 hover:text-zinc-200 active:scale-95 transition flex items-center justify-center">
+                    <i data-lucide="delete" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP CONTAINER ==================== -->
+    <div class="flex-1 flex flex-col max-w-4xl w-full mx-auto bg-white shadow-xl sm:my-4 sm:rounded-3xl border-x sm:border border-zinc-200/80 overflow-hidden">
+        
+        <!-- Header / Top Bar -->
+        <header class="bg-zinc-900 text-zinc-100 px-4 sm:px-5 pb-3.5 ios-header-pad flex items-center justify-between border-b border-zinc-800 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-zinc-800 border border-zinc-700 flex items-center justify-center shadow-inner">
+                    <span class="text-base sm:text-lg font-bold tracking-tighter">hey<span class="text-emerald-400">.</span></span>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-semibold text-sm sm:text-base tracking-tight">hey Assistant</h1>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400" id="headerTxCount">0 Catatan Tersimpan</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-1.5">
+                <!-- Toggle Chat / Tabel & Rekapan -->
+                <button onclick="switchMainTab(activeTab === 'chat' ? 'table' : 'chat')" id="btnToggleView" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 text-xs font-medium transition border border-zinc-700/70" title="Lihat Tabel & Rekapan">
+                    <i data-lucide="table" id="toggleViewIcon" class="w-4 h-4 text-zinc-300"></i>
+                    <span class="hidden sm:inline" id="toggleViewText">Tabel & Rekap</span>
+                </button>
+
+                <!-- Tombol Rekapan Bulanan & Tahunan -->
+                <button onclick="switchMainTab('recap')" id="btnRecapView" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 text-xs font-medium transition border border-zinc-700/70" title="Rekapan Bulanan & Tahunan">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-amber-400"></i>
+                    <span class="hidden sm:inline">Rekap</span>
+                </button>
+
+                <!-- Buka Modal Impor + Template -->
+                <button onclick="openImportModal()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 text-xs font-medium transition border border-zinc-700/70" title="Impor & Unduh Template Excel">
+                    <i data-lucide="upload" class="w-4 h-4 text-sky-400"></i>
+                    <span class="hidden sm:inline">Impor</span>
+                </button>
+
+                <!-- Export Excel -->
+                <button onclick="exportToExcel()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-medium transition shadow-sm" title="Unduh Laporan Excel (.xlsx)">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Excel</span>
+                </button>
+
+                <!-- Settings / Change PIN & Lock -->
+                <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-400 hover:text-zinc-200 transition border border-zinc-700/70" title="Pengaturan PIN & Kunci">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== RINGKASAN ATAS: PEMASUKAN | PENGELUARAN | SISA SALDO ==================== -->
+        <div class="bg-white border-b border-zinc-200/90 px-3 sm:px-5 py-2.5 grid grid-cols-3 gap-2 shrink-0 shadow-2xs">
+            <!-- Pemasukan -->
+            <div class="bg-zinc-50 border border-zinc-200/70 rounded-2xl px-2.5 sm:px-3.5 py-2">
+                <div class="flex items-center gap-1 text-[10px] font-medium text-zinc-400 uppercase tracking-wider">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>Pemasukan</span>
+                </div>
+                <div id="summaryIn" class="font-bold text-xs sm:text-sm text-emerald-600 truncate mt-0.5">Rp 0</div>
+            </div>
+
+            <!-- Pengeluaran -->
+            <div class="bg-zinc-50 border border-zinc-200/70 rounded-2xl px-2.5 sm:px-3.5 py-2">
+                <div class="flex items-center gap-1 text-[10px] font-medium text-zinc-400 uppercase tracking-wider">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                    <span>Pengeluaran</span>
+                </div>
+                <div id="summaryOut" class="font-bold text-xs sm:text-sm text-rose-600 truncate mt-0.5">Rp 0</div>
+            </div>
+
+            <!-- Sisa Saldo -->
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl px-2.5 sm:px-3.5 py-2 text-white">
+                <div class="flex items-center gap-1 text-[10px] font-medium text-zinc-400 uppercase tracking-wider">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                    <span>Sisa Saldo</span>
+                </div>
+                <div id="summaryBalance" class="font-bold text-xs sm:text-sm text-zinc-50 truncate mt-0.5">Rp 0</div>
+            </div>
+        </div>
+
+        <!-- ==================== VIEW 1: BOT CHAT INTERFACE ==================== -->
+        <main id="chatView" class="flex-1 flex flex-col overflow-hidden bg-zinc-50/70 relative">
+            
+            <!-- Chat Messages Area -->
+            <div id="chatContainer" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+                <!-- Pesan bot akan dirender di sini -->
+            </div>
+
+            <!-- Quick Template Chips -->
+            <div class="px-4 py-2 bg-zinc-100/80 border-t border-zinc-200/60 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+                <span class="text-[11px] font-medium text-zinc-400 shrink-0">Cepat:</span>
+                <button onclick="fillInput('rekap')" class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 active:scale-95 text-xs text-zinc-600 shrink-0 transition">rekap bulan ini</button>
+                <button onclick="fillInput('saldo')" class="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 active:scale-95 text-xs text-zinc-600 shrink-0 transition">cek saldo</button>
+            </div>
+
+            <!-- Chat Input Form -->
+            <form id="chatForm" onsubmit="handleSendMessage(event)" class="px-3 sm:px-4 pt-2.5 ios-bottom-pad bg-white border-t border-zinc-200 flex items-center gap-2 shrink-0">
+                <input 
+                    type="text" 
+                    id="messageInput" 
+                    placeholder="Ketik: +20k gaji atau -15k jajan..." 
+                    autocomplete="off"
+                    class="flex-1 bg-zinc-100 hover:bg-zinc-200/60 focus:bg-white text-zinc-800 placeholder-zinc-400 text-base sm:text-sm rounded-2xl px-4 py-2.5 border border-transparent focus:border-zinc-400 focus:outline-none transition"
+                >
+                <button 
+                    type="submit" 
+                    class="p-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-white transition shadow-md flex items-center justify-center shrink-0"
+                    title="Kirim"
+                >
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </main>
+
+        <!-- ==================== VIEW 2: EXCEL PREVIEW TABLE ==================== -->
+        <section id="tableView" class="hidden flex-1 flex-col overflow-hidden bg-white">
+            <div class="px-4 sm:px-5 py-3 bg-zinc-100 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <button onclick="switchMainTab('chat')" class="p-1.5 rounded-xl bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-sm font-semibold text-zinc-800">Tabel Catatan Keuangan</h2>
+                        <p class="text-[11px] text-zinc-500">Siap unduh ke format Excel (.xlsx)</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="confirmClearData()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium border border-rose-200 transition">
+                        Reset
+                    </button>
+                    <button onclick="exportToExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh .xlsx
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-auto ios-bottom-pad">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-zinc-50 sticky top-0 z-10 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="py-3 px-4">Tanggal</th>
+                            <th class="py-3 px-4 text-right">Dana Masuk</th>
+                            <th class="py-3 px-4 text-right">Dana Keluar</th>
+                            <th class="py-3 px-4 text-right">Sisa Saldo</th>
+                            <th class="py-3 px-4">Keterangan</th>
+                            <th class="py-3 px-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="excelTableBody" class="divide-y divide-zinc-100 text-xs sm:text-sm text-zinc-700">
+                        <!-- Baris tabel dirender lewat JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 3: REKAPAN BULANAN & TAHUNAN ==================== -->
+        <section id="recapView" class="hidden flex-1 flex-col overflow-hidden bg-zinc-50/70">
+            <div class="px-4 sm:px-5 py-3 bg-white border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <button onclick="switchMainTab('chat')" class="p-1.5 rounded-xl bg-zinc-100 text-zinc-600 hover:text-zinc-900">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-sm font-semibold text-zinc-800">Rekapan Keuangan</h2>
+                        <p class="text-[11px] text-zinc-500">Grafik & ringkasan arus kas</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <!-- Switch Sub-tab Bulanan / Tahunan -->
+                    <div class="bg-zinc-100 p-1 rounded-xl flex items-center border border-zinc-200/80">
+                        <button onclick="setRecapPeriod('monthly')" id="tabMonthly" class="px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold bg-zinc-900 text-white transition">Bulanan</button>
+                        <button onclick="setRecapPeriod('yearly')" id="tabYearly" class="px-2.5 sm:px-3 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition">Tahunan</button>
+                    </div>
+
+                    <!-- Tombol Unduh Rekapan Excel -->
+                    <button onclick="exportRecapExcel()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-medium transition flex items-center gap-1.5 shadow-2xs" title="Unduh Rekapan ke Excel">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Unduh</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 ios-bottom-pad">
+                <!-- Grafik Perbandingan Arus Kas -->
+                <div id="recapChartCard" class="bg-white rounded-2xl border border-zinc-200/90 p-4 shadow-2xs">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 class="text-xs font-bold text-zinc-800 uppercase tracking-wider" id="recapChartTitle">Grafik Arus Kas Bulanan</h3>
+                            <p class="text-[11px] text-zinc-400">Perbandingan Pemasukan vs Pengeluaran</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-[11px] font-medium">
+                            <span class="flex items-center gap-1.5 text-zinc-600">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span>Masuk
+                            </span>
+                            <span class="flex items-center gap-1.5 text-zinc-600">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span>Keluar
+                            </span>
+                        </div>
+                    </div>
+                    <div id="recapChartContainer" class="pt-2">
+                        <!-- Grafik batang dirender lewat JS -->
+                    </div>
+                </div>
+
+                <!-- Daftar Kartu Rekapan -->
+                <div id="recapContainer" class="space-y-3">
+                    <!-- Kartu rekapan bulanan/tahunan dirender lewat JS -->
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- ==================== MODAL IMPOR & DOWNLOAD TEMPLATE EXCEL ==================== -->
+    <div id="importModal" class="hidden fixed inset-0 z-40 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-zinc-200">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="font-semibold text-zinc-900">Impor dari Excel</h3>
+                </div>
+                <button onclick="closeImportModal()" class="p-1.5 rounded-xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Langkah 1: Download Template -->
+                <div class="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-zinc-200 text-zinc-700 text-[10px] font-semibold uppercase mb-1">Langkah 1</span>
+                            <h4 class="text-xs font-semibold text-zinc-800">Gunakan Template Resmi</h4>
+                            <p class="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">Unduh template Excel dengan kolom standar (<b>Tanggal, Dana Masuk, Dana Keluar, Keterangan</b>) agar impor 100% berhasil.</p>
+                        </div>
+                    </div>
+                    <button onclick="downloadImportTemplate()" class="mt-3 w-full py-2.5 px-3 rounded-xl bg-white hover:bg-zinc-100 active:scale-98 text-zinc-800 border border-zinc-300 text-xs font-semibold transition flex items-center justify-center gap-2 shadow-2xs">
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        Unduh Template_Impor_hey.xlsx
+                    </button>
+                </div>
+
+                <!-- Langkah 2: Upload File Excel -->
+                <div class="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80">
+                    <span class="inline-block px-2 py-0.5 rounded-md bg-sky-100 text-sky-700 text-[10px] font-semibold uppercase mb-1">Langkah 2</span>
+                    <h4 class="text-xs font-semibold text-zinc-800">Pilih File Excel Anda</h4>
+                    <p class="text-[11px] text-zinc-500 mt-0.5 mb-3">Mendukung format <code>.xlsx</code>, <code>.xls</code>, atau <code>.csv</code>.</p>
+                    
+                    <label class="w-full py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-98 text-white text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer shadow-sm">
+                        <i data-lucide="upload" class="w-4 h-4 text-sky-400"></i>
+                        <span>Pilih File & Mulai Impor</span>
+                        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleImportExcel(event)">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SETTINGS / PIN & IOS GUIDE MODAL ==================== -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-zinc-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-zinc-900">Pengaturan & iPhone</h3>
+                <button onclick="closeSettingsModal()" class="p-1.5 rounded-xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-600 mb-1.5">Ubah PIN Baru (4 Angka)</label>
+                    <div class="flex gap-2">
+                        <input type="password" id="newPinInput" maxlength="4" pattern="\d*" inputmode="numeric" placeholder="Contoh: 8899" class="flex-1 bg-zinc-100 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-zinc-500">
+                        <button onclick="saveNewPin()" class="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium rounded-xl transition">Simpan</button>
+                    </div>
+                </div>
+
+                <!-- Panduan Pasang di iPhone (iOS) -->
+                <div class="p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200/80 text-[11px] text-zinc-600 space-y-1">
+                    <div class="font-semibold text-zinc-800 flex items-center gap-1.5">
+                        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-zinc-700"></i>
+                        Cara Pasang di Layar Utama iPhone:
+                    </div>
+                    <p>1. Buka halaman ini di <b>Safari</b> iPhone.</p>
+                    <p>2. Ketuk ikon <b>Bagikan (Share)</b> di bagian bawah layar.</p>
+                    <p>3. Pilih <b>"Tambah ke Layar Utama" (Add to Home Screen)</b>.</p>
+                </div>
+
+                <div class="pt-2 border-t border-zinc-100 flex flex-col gap-2">
+                    <button onclick="lockAppNow()" class="w-full py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold transition flex items-center justify-center gap-2">
+                        <i data-lucide="lock" class="w-3.5 h-3.5"></i> Kunci Aplikasi Sekarang
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CUSTOM CONFIRM / TOAST MESSAGE ==================== -->
+    <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center w-max max-w-[90vw]"></div>
+
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl border border-zinc-200 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-semibold text-zinc-900 text-base mb-1">Hapus Semua Data?</h3>
+            <p class="text-xs text-zinc-500 mb-5">Semua catatan transaksi akan dihapus permanen. Pastikan Anda sudah mengunduh file Excel-nya.</p>
+            <div class="flex gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-medium transition">Batal</button>
+                <button onclick="executeClearData()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium transition">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // --- STATE MANAGEMENT ---
+        const STORAGE_KEY_DATA = 'hey_finance_transactions_v1';
+        const STORAGE_KEY_PIN = 'hey_finance_pin_v1';
+        const STORAGE_KEY_CHATS = 'hey_finance_chats_v1';
+
+        let transactions = [];
+        let chatHistory = [];
+        let currentPin = '1234';
+        let enteredPin = '';
+        let activeTab = 'chat'; // 'chat' | 'table' | 'recap'
+        let recapPeriod = 'monthly'; // 'monthly' | 'yearly'
+
+        const NAMA_BULAN = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadFromStorage();
+            updateUI();
+            
+            // Keyboard listener untuk PIN saat Lock Screen aktif
+            document.addEventListener('keydown', (e) => {
+                const lockScreen = document.getElementById('lockScreen');
+                if (!lockScreen.classList.contains('hidden')) {
+                    if (e.key >= '0' && e.key <= '9') {
+                        pressPin(e.key);
+                    } else if (e.key === 'Backspace') {
+                        backspacePin();
+                    }
+                }
+            });
+        });
+
+        function loadFromStorage() {
+            try {
+                const savedPin = localStorage.getItem(STORAGE_KEY_PIN);
+                if (savedPin) currentPin = savedPin;
+
+                const savedData = localStorage.getItem(STORAGE_KEY_DATA);
+                if (savedData) transactions = JSON.parse(savedData);
+
+                const savedChats = localStorage.getItem(STORAGE_KEY_CHATS);
+                if (savedChats) {
+                    chatHistory = JSON.parse(savedChats);
+                } else {
+                    chatHistory = [
+                        {
+                            sender: 'bot',
+                            text: `Halo! Saya asisten keuangan <b>hey.</b> 👋<br><br>Ketik transaksi seperti chat biasa:<br>• Pemasukan: <code>+20k gaji</code> atau <code>+1.5jt proyek</code><br>• Pengeluaran: <code>-20 jajan</code> atau <code>-25k makan</code><br><br>Gunakan menu di atas untuk <b>Rekap Bulanan/Tahunan</b>, <b>Impor Template</b>, atau <b>Unduh Excel</b>.`,
+                            time: getCurrentTime()
+                        }
+                    ];
+                }
+            } catch (err) {
+                console.error("Gagal memuat data:", err);
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(transactions));
+            localStorage.setItem(STORAGE_KEY_CHATS, JSON.stringify(chatHistory));
+        }
+
+        // --- LOCK SCREEN LOGIC ---
+        function pressPin(digit) {
+            if (enteredPin.length < 4) {
+                enteredPin += digit;
+                updatePinDots();
+                if (enteredPin.length === 4) {
+                    setTimeout(verifyPin, 150);
+                }
+            }
+        }
+
+        function backspacePin() {
+            enteredPin = enteredPin.slice(0, -1);
+            updatePinDots();
+        }
+
+        function clearPin() {
+            enteredPin = '';
+            updatePinDots();
+        }
+
+        function updatePinDots() {
+            const dots = document.getElementById('pinDots').children;
+            for (let i = 0; i < 4; i++) {
+                if (i < enteredPin.length) {
+                    dots[i].classList.remove('border-zinc-500');
+                    dots[i].classList.add('bg-emerald-400', 'border-emerald-400', 'scale-110');
+                } else {
+                    dots[i].classList.add('border-zinc-500');
+                    dots[i].classList.remove('bg-emerald-400', 'border-emerald-400', 'scale-110', 'bg-rose-500', 'border-rose-500');
+                }
+            }
+        }
+
+        function verifyPin() {
+            if (enteredPin === currentPin) {
+                const lockScreen = document.getElementById('lockScreen');
+                lockScreen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => {
+                    lockScreen.classList.add('hidden');
+                    enteredPin = '';
+                    updatePinDots();
+                }, 300);
+            } else {
+                const dots = document.getElementById('pinDots').children;
+                for (let i = 0; i < 4; i++) {
+                    dots[i].classList.remove('bg-emerald-400', 'border-emerald-400');
+                    dots[i].classList.add('bg-rose-500', 'border-rose-500');
+                }
+                document.getElementById('lockSubtitle').textContent = 'PIN salah, silakan coba lagi';
+                document.getElementById('lockSubtitle').classList.add('text-rose-400');
+                setTimeout(() => {
+                    enteredPin = '';
+                    updatePinDots();
+                    document.getElementById('lockSubtitle').textContent = 'Masukkan 4 digit PIN Anda';
+                    document.getElementById('lockSubtitle').classList.remove('text-rose-400');
+                }, 600);
+            }
+        }
+
+        function lockAppNow() {
+            closeSettingsModal();
+            enteredPin = '';
+            updatePinDots();
+            const lockScreen = document.getElementById('lockScreen');
+            lockScreen.classList.remove('hidden');
+            setTimeout(() => {
+                lockScreen.classList.remove('opacity-0', 'pointer-events-none');
+            }, 10);
+        }
+
+        // --- TAB NAVIGATION ---
+        function switchMainTab(tabName) {
+            activeTab = tabName;
+            const chatView = document.getElementById('chatView');
+            const tableView = document.getElementById('tableView');
+            const recapView = document.getElementById('recapView');
+            const btnToggle = document.getElementById('btnToggleView');
+            const btnRecap = document.getElementById('btnRecapView');
+
+            // Reset visibility
+            chatView.classList.add('hidden');
+            tableView.classList.add('hidden');
+            tableView.classList.remove('flex');
+            recapView.classList.add('hidden');
+            recapView.classList.remove('flex');
+
+            // Reset active button styles
+            btnToggle.classList.remove('bg-zinc-700', 'border-zinc-500');
+            btnRecap.classList.remove('bg-zinc-700', 'border-zinc-500');
+
+            if (tabName === 'chat') {
+                chatView.classList.remove('hidden');
+                document.getElementById('toggleViewText').textContent = 'Tabel';
+            } else if (tabName === 'table') {
+                tableView.classList.remove('hidden');
+                tableView.classList.add('flex');
+                btnToggle.classList.add('bg-zinc-700', 'border-zinc-500');
+                document.getElementById('toggleViewText').textContent = 'Chat';
+                renderTable();
+            } else if (tabName === 'recap') {
+                recapView.classList.remove('hidden');
+                recapView.classList.add('flex');
+                btnRecap.classList.add('bg-zinc-700', 'border-zinc-500');
+                renderRecap();
+            }
+        }
+
+        // --- NATURAL LANGUAGE PARSER (BOT LOGIC) ---
+        function parseTransactionInput(rawText) {
+            const text = rawText.trim();
+            const lower = text.toLowerCase();
+
+            if (lower === 'saldo' || lower === 'cek saldo' || lower === '/saldo') {
+                return { type: 'COMMAND_SALDO' };
+            }
+            if (lower === 'rekap' || lower === 'rekap bulan ini' || lower === '/rekap') {
+                return { type: 'COMMAND_REKAP' };
+            }
+            if (lower === 'help' || lower === 'bantuan' || lower === '/start') {
+                return { type: 'COMMAND_HELP' };
+            }
+
+            const regex = /^([+-])\s*(\d+(?:[.,]\d+)?)\s*(k|rb|ribu|jt|juta)?\b\s*(.*)$/i;
+            const match = text.match(regex);
+
+            if (!match) {
+                return { type: 'INVALID' };
+            }
+
+            const sign = match[1];
+            let numStr = match[2].replace(/\./g, '').replace(',', '.');
+            if (match[3] && (match[3].toLowerCase() === 'jt' || match[3].toLowerCase() === 'juta') && match[2].includes('.')) {
+                numStr = match[2].replace(',', '.');
+            }
+
+            let amount = parseFloat(numStr);
+            const unit = (match[3] || '').toLowerCase();
+            let note = (match[4] || '').trim();
+
+            if (unit === 'k' || unit === 'rb' || unit === 'ribu') {
+                amount *= 1000;
+            } else if (unit === 'jt' || unit === 'juta') {
+                amount *= 1000000;
+            }
+
+            if (isNaN(amount) || amount <= 0) {
+                return { type: 'INVALID' };
+            }
+
+            if (!note) {
+                note = sign === '+' ? 'Pemasukan' : 'Pengeluaran';
+            } else {
+                note = note.charAt(0).toUpperCase() + note.slice(1);
+            }
+
+            return {
+                type: sign === '+' ? 'IN' : 'OUT',
+                amount: Math.round(amount),
+                note: note
+            };
+        }
+
+        // --- CHAT INTERACTION ---
+        function fillInput(text) {
+            const input = document.getElementById('messageInput');
+            input.value = text;
+            input.focus();
+        }
+
+        function handleSendMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('messageInput');
+            const rawText = input.value.trim();
+            if (!rawText) return;
+
+            addChatMessage('user', escapeHtml(rawText));
+            input.value = '';
+
+            const parsed = parseTransactionInput(rawText);
+
+            setTimeout(() => {
+                if (parsed.type === 'COMMAND_SALDO') {
+                    const stats = calculateStats();
+                    addChatMessage('bot', `📊 <b>Ringkasan Total Keuangan</b><br>• Pemasukan: <span class="text-emerald-600 font-medium">${formatRupiah(stats.totalIn)}</span><br>• Pengeluaran: <span class="text-rose-600 font-medium">${formatRupiah(stats.totalOut)}</span><br>• <b>Sisa Saldo: ${formatRupiah(stats.balance)}</b>`);
+                    return;
+                }
+
+                if (parsed.type === 'COMMAND_REKAP') {
+                    const now = new Date();
+                    const currentMonthKey = `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+                    const grouped = groupTransactionsByPeriod('monthly');
+                    const thisMonth = grouped[currentMonthKey] || { masuk: 0, keluar: 0, count: 0 };
+                    const selisih = thisMonth.masuk - thisMonth.keluar;
+                    addChatMessage('bot', `📅 <b>Rekap Bulan ${NAMA_BULAN[now.getMonth()]} ${now.getFullYear()}</b><br>• Pemasukan: <span class="text-emerald-600 font-medium">${formatRupiah(thisMonth.masuk)}</span><br>• Pengeluaran: <span class="text-rose-600 font-medium">${formatRupiah(thisMonth.keluar)}</span><br>• Selisih Bulan Ini: <b>${selisih >= 0 ? '+' : ''}${formatRupiah(selisih)}</b> (${thisMonth.count} transaksi)`);
+                    return;
+                }
+
+                if (parsed.type === 'COMMAND_HELP') {
+                    addChatMessage('bot', `💡 <b>Panduan Singkat:</b><br>• Ketik <code>+50k jualan</code> untuk dana masuk.<br>• Ketik <code>-15k bakso</code> untuk dana keluar.<br>• Ketik <code>rekap</code> untuk melihat ringkasan bulan ini.<br>• Ketik <code>saldo</code> untuk cek total saldo.`);
+                    return;
+                }
+
+                if (parsed.type === 'INVALID') {
+                    addChatMessage('bot', `⚠️ Format belum dikenali.<br>Awali dengan tanda <b>+</b> (masuk) atau <b>-</b> (keluar).<br>Contoh: <code>+20k gaji</code> atau <code>-15000 jajan</code>`);
+                    return;
+                }
+
+                const newTx = {
+                    id: Date.now().toString(),
+                    tanggal: getFormattedDate(),
+                    masuk: parsed.type === 'IN' ? parsed.amount : 0,
+                    keluar: parsed.type === 'OUT' ? parsed.amount : 0,
+                    saldo: 0,
+                    keterangan: parsed.note
+                };
+
+                transactions.push(newTx);
+                recalculateBalances();
+                saveToStorage();
+                updateUI();
+
+                const latestTx = transactions[transactions.length - 1];
+                const isMasuk = parsed.type === 'IN';
+                const badgeColor = isMasuk ? 'text-emerald-600' : 'text-rose-600';
+                const icon = isMasuk ? '✅ Dana Masuk Tercatat' : '💸 Dana Keluar Tercatat';
+
+                const replyHtml = `
+                    <div class="font-semibold text-zinc-800 mb-1">${icon}</div>
+                    <div class="text-xs space-y-0.5 text-zinc-600 border-l-2 ${isMasuk ? 'border-emerald-500' : 'border-rose-500'} pl-2.5 my-1.5">
+                        <div>Nominal: <span class="font-semibold ${badgeColor}">${isMasuk ? '+' : '-'}${formatRupiah(parsed.amount)}</span></div>
+                        <div>Keterangan: <span class="font-medium text-zinc-800">${escapeHtml(parsed.note)}</span></div>
+                        <div>Tanggal: ${latestTx.tanggal}</div>
+                    </div>
+                    <div class="mt-2 pt-1.5 border-t border-zinc-200/80 flex items-center justify-between text-xs">
+                        <span class="text-zinc-500">Sisa Saldo:</span>
+                        <span class="font-bold text-zinc-900 text-sm">${formatRupiah(latestTx.saldo)}</span>
+                    </div>
+                `;
+
+                addChatMessage('bot', replyHtml);
+            }, 150);
+        }
+
+        function addChatMessage(sender, htmlContent) {
+            chatHistory.push({
+                sender,
+                text: htmlContent,
+                time: getCurrentTime()
+            });
+            if (chatHistory.length > 100) chatHistory.shift();
+            saveToStorage();
+            renderChats();
+        }
+
+        function renderChats() {
+            const container = document.getElementById('chatContainer');
+            container.innerHTML = '';
+
+            chatHistory.forEach(msg => {
+                const isUser = msg.sender === 'user';
+                const wrapper = document.createElement('div');
+                wrapper.className = `flex flex-col ${isUser ? 'items-end' : 'items-start'} chat-bubble-in`;
+
+                const bubble = document.createElement('div');
+                bubble.className = isUser 
+                    ? 'max-w-[82%] sm:max-w-[70%] bg-zinc-800 text-zinc-50 rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm shadow-xs'
+                    : 'max-w-[88%] sm:max-w-[75%] bg-white border border-zinc-200/90 text-zinc-700 rounded-2xl rounded-tl-sm px-4 py-3 text-sm shadow-xs';
+                
+                bubble.innerHTML = msg.text;
+
+                const timeLabel = document.createElement('span');
+                timeLabel.className = 'text-[10px] text-zinc-400 mt-1 px-1';
+                timeLabel.textContent = msg.time;
+
+                wrapper.appendChild(bubble);
+                wrapper.appendChild(timeLabel);
+                container.appendChild(wrapper);
+            });
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- FINANCIAL CALCULATIONS & RECAP GROUPING ---
+        function recalculateBalances() {
+            let runningBalance = 0;
+            transactions.forEach(tx => {
+                runningBalance += (Number(tx.masuk) || 0) - (Number(tx.keluar) || 0);
+                tx.saldo = runningBalance;
+            });
+        }
+
+        function calculateStats() {
+            let totalIn = 0;
+            let totalOut = 0;
+            transactions.forEach(tx => {
+                totalIn += Number(tx.masuk) || 0;
+                totalOut += Number(tx.keluar) || 0;
+            });
+            return {
+                totalIn,
+                totalOut,
+                balance: totalIn - totalOut
+            };
+        }
+
+        // Ekstrak bulan & tahun dari berbagai format tanggal (DD/MM/YYYY, YYYY-MM-DD, dll)
+        function extractMonthYear(dateStr) {
+            const str = String(dateStr || '').trim();
+            // Pola DD/MM/YYYY atau DD-MM-YYYY
+            let m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (m) {
+                return {
+                    month: parseInt(m[2], 10),
+                    year: parseInt(m[3], 10)
+                };
+            }
+            // Pola YYYY-MM-DD atau YYYY/MM/DD
+            m = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (m) {
+                return {
+                    month: parseInt(m[2], 10),
+                    year: parseInt(m[1], 10)
+                };
+            }
+            const now = new Date();
+            return { month: now.getMonth() + 1, year: now.getFullYear() };
+        }
+
+        function groupTransactionsByPeriod(periodType) {
+            const groups = {};
+            transactions.forEach(tx => {
+                const { month, year } = extractMonthYear(tx.tanggal);
+                const key = periodType === 'monthly'
+                    ? `${String(month).padStart(2, '0')}/${year}`
+                    : `${year}`;
+                
+                const label = periodType === 'monthly'
+                    ? `${NAMA_BULAN[month - 1] || 'Bulan ' + month} ${year}`
+                    : `Tahun ${year}`;
+
+                const sortValue = periodType === 'monthly' ? (year * 100 + month) : year;
+
+                if (!groups[key]) {
+                    groups[key] = {
+                        key,
+                        label,
+                        sortValue,
+                        masuk: 0,
+                        keluar: 0,
+                        count: 0
+                    };
+                }
+
+                groups[key].masuk += Number(tx.masuk) || 0;
+                groups[key].keluar += Number(tx.keluar) || 0;
+                groups[key].count += 1;
+            });
+            return groups;
+        }
+
+        function setRecapPeriod(period) {
+            recapPeriod = period;
+            const tabMonthly = document.getElementById('tabMonthly');
+            const tabYearly = document.getElementById('tabYearly');
+
+            if (period === 'monthly') {
+                tabMonthly.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-zinc-900 text-white transition';
+                tabYearly.className = 'px-3 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition';
+            } else {
+                tabYearly.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-zinc-900 text-white transition';
+                tabMonthly.className = 'px-3 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition';
+            }
+            renderRecap();
+        }
+
+        function renderRecap() {
+            const container = document.getElementById('recapContainer');
+            const chartCard = document.getElementById('recapChartCard');
+            const chartContainer = document.getElementById('recapChartContainer');
+            const chartTitle = document.getElementById('recapChartTitle');
+
+            const groupedObj = groupTransactionsByPeriod(recapPeriod);
+            const sortedGroups = Object.values(groupedObj).sort((a, b) => b.sortValue - a.sortValue);
+
+            chartTitle.textContent = recapPeriod === 'monthly' ? 'Grafik Arus Kas Bulanan' : 'Grafik Arus Kas Tahunan';
+
+            if (sortedGroups.length === 0) {
+                chartCard.classList.add('hidden');
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-zinc-200/80 p-10 text-center text-zinc-400 text-xs">
+                        Belum ada data transaksi untuk direkap.
+                    </div>
+                `;
+                return;
+            }
+
+            chartCard.classList.remove('hidden');
+
+            // Render Grafik Batang Vertikal (urutan kronologis lama ke baru, maks 12 periode terakhir)
+            const chartData = [...sortedGroups].reverse().slice(-12);
+            const maxVal = Math.max(...chartData.map(d => Math.max(d.masuk, d.keluar)), 1);
+
+            chartContainer.innerHTML = `
+                <div class="flex items-end justify-around gap-2 sm:gap-3 h-44 pt-4 pb-1 px-1 border-b border-zinc-100 overflow-x-auto no-scrollbar">
+                    ${chartData.map(item => {
+                        const inPct = Math.max(4, Math.round((item.masuk / maxVal) * 100));
+                        const outPct = Math.max(4, Math.round((item.keluar / maxVal) * 100));
+                        const shortLabel = recapPeriod === 'monthly'
+                            ? `${NAMA_BULAN[parseInt(item.key.split('/')[0], 10) - 1].slice(0, 3)} '${item.key.split('/')[1].slice(-2)}`
+                            : item.key;
+
+                        return `
+                            <div class="flex flex-col items-center flex-1 min-w-[44px] h-full justify-end group">
+                                <div class="flex items-end justify-center gap-1 w-full h-32">
+                                    <div class="w-3 sm:w-4 bg-emerald-500 hover:bg-emerald-400 rounded-t-md transition-all duration-500 relative"
+                                         style="height: ${item.masuk > 0 ? inPct : 2}%"
+                                         title="Masuk (${item.label}): ${formatRupiah(item.masuk)}">
+                                    </div>
+                                    <div class="w-3 sm:w-4 bg-rose-500 hover:bg-rose-400 rounded-t-md transition-all duration-500 relative"
+                                         style="height: ${item.keluar > 0 ? outPct : 2}%"
+                                         title="Keluar (${item.label}): ${formatRupiah(item.keluar)}">
+                                    </div>
+                                </div>
+                                <span class="text-[10px] font-medium text-zinc-500 mt-2 truncate max-w-full">${shortLabel}</span>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            container.innerHTML = sortedGroups.map(item => {
+                const net = item.masuk - item.keluar;
+                const netColor = net >= 0 ? 'text-emerald-600 bg-emerald-50 border-emerald-200/80' : 'text-rose-600 bg-rose-50 border-rose-200/80';
+                return `
+                    <div class="bg-white rounded-2xl border border-zinc-200/90 p-4 shadow-2xs">
+                        <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-zinc-100">
+                            <div>
+                                <h3 class="font-bold text-sm text-zinc-900">${item.label}</h3>
+                                <span class="text-[11px] text-zinc-400">${item.count} transaksi tercatat</span>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-xl border text-xs font-bold ${netColor}">
+                                ${net >= 0 ? '+' : ''}${formatRupiah(net)}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div class="bg-zinc-50 rounded-xl p-2.5 border border-zinc-100">
+                                <span class="text-[10px] text-zinc-400 uppercase block">Total Pemasukan</span>
+                                <span class="font-semibold text-emerald-600 text-sm">${formatRupiah(item.masuk)}</span>
+                            </div>
+                            <div class="bg-zinc-50 rounded-xl p-2.5 border border-zinc-100">
+                                <span class="text-[10px] text-zinc-400 uppercase block">Total Pengeluaran</span>
+                                <span class="font-semibold text-rose-600 text-sm">${formatRupiah(item.keluar)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function exportRecapExcel() {
+            if (transactions.length === 0) {
+                showToast('Belum ada data untuk diunduh');
+                return;
+            }
+
+            const workbook = XLSX.utils.book_new();
+            const isMonthly = recapPeriod === 'monthly';
+            const groupedData = Object.values(groupTransactionsByPeriod(recapPeriod))
+                .sort((a, b) => a.sortValue - b.sortValue)
+                .map(item => ({
+                    [isMonthly ? 'Bulan' : 'Tahun']: item.label,
+                    'Total Pemasukan': item.masuk,
+                    'Total Pengeluaran': item.keluar,
+                    'Selisih (Net)': item.masuk - item.keluar,
+                    'Jumlah Transaksi': item.count
+                }));
+
+            const worksheet = XLSX.utils.json_to_sheet(groupedData);
+            worksheet['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+            const sheetName = isMonthly ? 'Rekap Bulanan' : 'Rekap Tahunan';
+            XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+
+            const fileName = `Rekap_${isMonthly ? 'Bulanan' : 'Tahunan'}_hey_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            XLSX.writeFile(workbook, fileName);
+            showToast(`${sheetName} berhasil diunduh!`);
+        }
+
+        // --- UI & TABLE RENDERING ---
+        function updateUI() {
+            recalculateBalances();
+            const stats = calculateStats();
+
+            document.getElementById('summaryIn').textContent = formatRupiah(stats.totalIn);
+            document.getElementById('summaryOut').textContent = formatRupiah(stats.totalOut);
+            document.getElementById('summaryBalance').textContent = formatRupiah(stats.balance);
+            document.getElementById('headerTxCount').textContent = `${transactions.length} Catatan Tersimpan`;
+
+            renderChats();
+            if (activeTab === 'table') renderTable();
+            if (activeTab === 'recap') renderRecap();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('excelTableBody');
+            tbody.innerHTML = '';
+
+            if (transactions.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-zinc-400 text-xs">
+                            Belum ada catatan transaksi. Mulai ketik di chat atau impor dari Excel.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            transactions.forEach((tx, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-zinc-50/90 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-4 whitespace-nowrap text-zinc-500 text-xs">${escapeHtml(tx.tanggal)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap text-right font-medium text-emerald-600">${tx.masuk > 0 ? formatRupiah(tx.masuk) : '-'}</td>
+                    <td class="py-3 px-4 whitespace-nowrap text-right font-medium text-rose-600">${tx.keluar > 0 ? formatRupiah(tx.keluar) : '-'}</td>
+                    <td class="py-3 px-4 whitespace-nowrap text-right font-semibold text-zinc-800">${formatRupiah(tx.saldo)}</td>
+                    <td class="py-3 px-4 text-zinc-700">${escapeHtml(tx.keterangan)}</td>
+                    <td class="py-3 px-3 text-center">
+                        <button onclick="deleteTransaction(${index})" class="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus baris">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function deleteTransaction(index) {
+            transactions.splice(index, 1);
+            recalculateBalances();
+            saveToStorage();
+            updateUI();
+            showToast('Baris transaksi dihapus');
+        }
+
+        // --- EXCEL TEMPLATE, EXPORT & IMPORT (SHEETJS) ---
+        function downloadImportTemplate() {
+            const sampleRows = [
+                {
+                    'Tanggal': '01/12/2026 08:30',
+                    'Dana Masuk': 5000000,
+                    'Dana Keluar': 0,
+                    'Keterangan': 'Gaji Bulanan (Contoh)'
+                },
+                {
+                    'Tanggal': '02/12/2026 12:15',
+                    'Dana Masuk': 0,
+                    'Dana Keluar': 25000,
+                    'Keterangan': 'Makan Siang (Contoh)'
+                },
+                {
+                    'Tanggal': '03/12/2026 19:00',
+                    'Dana Masuk': 250000,
+                    'Dana Keluar': 0,
+                    'Keterangan': 'Bonus Tambahan (Contoh)'
+                }
+            ];
+
+            const worksheet = XLSX.utils.json_to_sheet(sampleRows);
+            worksheet['!cols'] = [
+                { wch: 20 }, // Tanggal
+                { wch: 16 }, // Dana Masuk
+                { wch: 16 }, // Dana Keluar
+                { wch: 32 }  // Keterangan
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Template_Impor');
+            XLSX.writeFile(workbook, 'Template_Impor_hey.xlsx');
+            showToast('Template Excel berhasil diunduh!');
+        }
+
+        function exportToExcel() {
+            if (transactions.length === 0) {
+                showToast('Belum ada data untuk diekspor');
+                return;
+            }
+
+            const workbook = XLSX.utils.book_new();
+
+            // Sheet 1: Transaksi Detail
+            const excelRows = transactions.map(tx => ({
+                'Tanggal': tx.tanggal,
+                'Dana Masuk': tx.masuk || 0,
+                'Dana Keluar': tx.keluar || 0,
+                'Sisa Saldo': tx.saldo || 0,
+                'Keterangan': tx.keterangan
+            }));
+            const wsDetail = XLSX.utils.json_to_sheet(excelRows);
+            wsDetail['!cols'] = [
+                { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 35 }
+            ];
+            XLSX.utils.book_append_sheet(workbook, wsDetail, 'Catatan Transaksi');
+
+            // Sheet 2: Rekap Bulanan
+            const monthlyData = Object.values(groupTransactionsByPeriod('monthly'))
+                .sort((a, b) => a.sortValue - b.sortValue)
+                .map(m => ({
+                    'Bulan': m.label,
+                    'Total Pemasukan': m.masuk,
+                    'Total Pengeluaran': m.keluar,
+                    'Selisih (Net)': m.masuk - m.keluar,
+                    'Jumlah Transaksi': m.count
+                }));
+            const wsMonthly = XLSX.utils.json_to_sheet(monthlyData);
+            wsMonthly['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+            XLSX.utils.book_append_sheet(workbook, wsMonthly, 'Rekap Bulanan');
+
+            // Sheet 3: Rekap Tahunan
+            const yearlyData = Object.values(groupTransactionsByPeriod('yearly'))
+                .sort((a, b) => a.sortValue - b.sortValue)
+                .map(y => ({
+                    'Tahun': y.label,
+                    'Total Pemasukan': y.masuk,
+                    'Total Pengeluaran': y.keluar,
+                    'Selisih (Net)': y.masuk - y.keluar,
+                    'Jumlah Transaksi': y.count
+                }));
+            const wsYearly = XLSX.utils.json_to_sheet(yearlyData);
+            wsYearly['!cols'] = [{ wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+            XLSX.utils.book_append_sheet(workbook, wsYearly, 'Rekap Tahunan');
+
+            const fileName = `Laporan_Keuangan_hey_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            XLSX.writeFile(workbook, fileName);
+            showToast('Laporan Excel + Rekap diunduh!');
+        }
+
+        function handleImportExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const jsonRows = XLSX.utils.sheet_to_json(worksheet);
+
+                    if (!jsonRows || jsonRows.length === 0) {
+                        showToast('File Excel kosong atau format tidak sesuai');
+                        return;
+                    }
+
+                    let importedCount = 0;
+
+                    jsonRows.forEach(row => {
+                        const keys = Object.keys(row);
+                        const getVal = (candidates) => {
+                            const foundKey = keys.find(k => candidates.some(c => k.toLowerCase().trim().includes(c)));
+                            return foundKey ? row[foundKey] : null;
+                        };
+
+                        const rawTanggal = getVal(['tanggal', 'date', 'waktu', 'tgl']);
+                        const rawMasuk = getVal(['masuk', 'pemasukan', 'in', 'debit']);
+                        const rawKeluar = getVal(['keluar', 'pengeluaran', 'out', 'biaya', 'beban']);
+                        const rawKet = getVal(['keterangan', 'catatan', 'deskripsi', 'note', 'uraian']);
+
+                        const parseNum = (val) => {
+                            if (typeof val === 'number') return val;
+                            if (!val) return 0;
+                            const cleaned = String(val).replace(/[^0-9.-]/g, '');
+                            return parseFloat(cleaned) || 0;
+                        };
+
+                        const masuk = Math.max(0, Math.round(parseNum(rawMasuk)));
+                        const keluar = Math.max(0, Math.round(parseNum(rawKeluar)));
+
+                        // Konversi serial date Excel jika ada
+                        let formattedDate = getFormattedDate();
+                        if (typeof rawTanggal === 'number') {
+                            const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+                            const dt = new Date(excelEpoch.getTime() + rawTanggal * 86400000);
+                            const d = String(dt.getUTCDate()).padStart(2, '0');
+                            const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+                            const y = dt.getUTCFullYear();
+                            formattedDate = `${d}/${m}/${y} 00:00`;
+                        } else if (rawTanggal) {
+                            formattedDate = String(rawTanggal).trim();
+                        }
+
+                        if (masuk > 0 || keluar > 0) {
+                            transactions.push({
+                                id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+                                tanggal: formattedDate,
+                                masuk: masuk,
+                                keluar: keluar,
+                                saldo: 0,
+                                keterangan: rawKet ? String(rawKet) : (masuk > 0 ? 'Impor Pemasukan' : 'Impor Pengeluaran')
+                            });
+                            importedCount++;
+                        }
+                    });
+
+                    closeImportModal();
+
+                    if (importedCount > 0) {
+                        recalculateBalances();
+                        saveToStorage();
+                        updateUI();
+                        const stats = calculateStats();
+                        switchMainTab('chat');
+                        addChatMessage('bot', `📥 <b>Impor Excel Berhasil!</b><br>Berhasil menambahkan <b>${importedCount} catatan</b> dari file <i>${escapeHtml(file.name)}</i>.<br>Sisa saldo terbaru: <b>${formatRupiah(stats.balance)}</b>`);
+                        showToast(`${importedCount} data berhasil diimpor!`);
+                    } else {
+                        showToast('Tidak ditemukan kolom Dana Masuk/Keluar yang valid');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal membaca file Excel');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // --- MODALS ---
+        function openImportModal() {
+            document.getElementById('importModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settingsModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+            document.getElementById('newPinInput').value = '';
+        }
+
+        function saveNewPin() {
+            const val = document.getElementById('newPinInput').value.trim();
+            if (!/^\d{4}$/.test(val)) {
+                showToast('PIN harus terdiri dari 4 angka');
+                return;
+            }
+            currentPin = val;
+            localStorage.setItem(STORAGE_KEY_PIN, currentPin);
+            document.getElementById('lockSubtitle').textContent = 'Masukkan 4 digit PIN Anda';
+            closeSettingsModal();
+            showToast('PIN baru berhasil disimpan!');
+        }
+
+        function confirmClearData() {
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function executeClearData() {
+            transactions = [];
+            saveToStorage();
+            updateUI();
+            closeConfirmModal();
+            addChatMessage('bot', '🗑️ Semua catatan transaksi telah direset menjadi 0.');
+            showToast('Semua data telah dihapus');
+        }
+
+        // --- UTILITIES ---
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function getFormattedDate() {
+            const now = new Date();
+            const d = String(now.getDate()).padStart(2, '0');
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const y = now.getFullYear();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            return `${d}/${m}/${y} ${hh}:${mm}`;
+        }
+
+        function getCurrentTime() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function escapeHtml(unsafe) {
+            return String(unsafe)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg border border-zinc-700/80 transition-all duration-300 opacity-0 translate-y-2 text-center';
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
